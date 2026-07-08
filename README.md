@@ -19,7 +19,7 @@ escalation to humans — with every step traced on the console.
 | **Self-correction** | Critic agent reviews every draft against tool evidence; rejected drafts loop back for revision (max 2) |
 | **Graduated autonomy** | Policy gate: small refunds auto-execute, big refunds & cancellations pause for human approval |
 | **Human-in-the-loop** | Legal threats, low confidence, repeated critic rejections and denied approvals all land in a human queue |
-| **Auditability** | Every tool call is recorded as evidence; every executed action writes a row to `actions_log` in SQLite |
+| **Auditability** | Every tool call is recorded as evidence; executed actions write to `actions_log`, and every ticket outcome — resolved **or** escalated — writes to `tickets_log` |
 
 ## Architecture
 
@@ -72,7 +72,7 @@ sequenceDiagram
 | **Critic** | Checklist QA: factual accuracy, policy compliance, tone, no over-promising | `src/agents.py` |
 | **Policy gate** | Refunds ≤ INR 500 auto-execute; larger refunds & cancellations need a human `[y/n]` | `src/graph.py` |
 | **RAG knowledge base** | 8 policy articles → Azure OpenAI embeddings → ChromaDB (`knowledgebase-chroma.db`) | `setup_environment.py` |
-| **CRM + audit log** | `sqlite.db`: customers, orders, subscriptions, `actions_log` | `src/tools.py` |
+| **CRM + audit logs** | `sqlite.db`: customers, orders, subscriptions + `actions_log` and `tickets_log` | `src/tools.py` |
 | **Orchestration** | LangGraph `StateGraph` with conditional edges & revision loop | `src/graph.py` |
 
 ### Key design decision: propose, don't execute
@@ -82,6 +82,19 @@ password reset, cancellation) are only *proposed* in structured output —
 they execute **after** the critic approves the draft **and** the policy gate
 clears (or a human approves) the action. Nothing reaches the customer or the
 database from a single unchecked LLM call.
+
+### Audit trail: two tables, two questions
+
+| Table | Answers | Written when |
+|---|---|---|
+| `actions_log` | *"What side effects did the system execute on customer data?"* — one row per refund / password reset / cancellation, whether auto-approved or human-approved | Only when an action actually executes (after critic + policy gate) |
+| `tickets_log` | *"What happened to every ticket?"* — route, final status (resolved/escalated), critic revisions, actions executed, escalation reason | Once per ticket at its terminal state — so **escalations leave a trace too**, even though no action ran |
+
+```sql
+-- after a demo run, inspect the trail:
+sqlite3 sqlite.db "SELECT ticket_id, route, status, revisions, actions_executed, escalation_reason FROM tickets_log;"
+sqlite3 sqlite.db "SELECT ticket_id, action_type, target_id, amount FROM actions_log;"
+```
 
 ## Project structure
 

@@ -177,6 +177,39 @@ def execute_cancellation(ticket_id: int, email: str, reason: str) -> str:
     return f"Subscription for {email} will end at the current billing period"
 
 
+def log_ticket_outcome(state: dict[str, Any]) -> None:
+    """One audit row per ticket when it reaches a terminal state, so
+    escalations and action-free resolutions are traceable too (actions_log
+    only covers executed side effects)."""
+    conn = sqlite3.connect(config.SQLITE_DB_PATH)
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS tickets_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ticket_id INTEGER, customer_email TEXT, subject TEXT,
+            route TEXT, status TEXT, revisions INTEGER,
+            actions_executed INTEGER, escalation_reason TEXT,
+            logged_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )"""
+    )
+    conn.execute(
+        "INSERT INTO tickets_log (ticket_id, customer_email, subject, route, "
+        "status, revisions, actions_executed, escalation_reason) "
+        "VALUES (?,?,?,?,?,?,?,?)",
+        (
+            state.get("ticket_id"),
+            state.get("customer_email", ""),
+            state.get("subject", ""),
+            state.get("route", "-"),
+            state.get("status", "unknown"),
+            state.get("revision_count", 0),
+            len(state.get("executed_actions") or []),
+            state.get("escalation_reason", ""),
+        ),
+    )
+    conn.commit()
+    conn.close()
+
+
 ACTION_EXECUTORS = {
     "refund": lambda ticket_id, a: execute_refund(
         ticket_id, a.get("target_id", ""), float(a.get("amount") or 0), a.get("reason", "")),

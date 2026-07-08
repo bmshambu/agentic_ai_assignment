@@ -71,6 +71,13 @@ def seed_sqlite() -> None:
             ticket_id INTEGER, action_type TEXT, target_id TEXT,
             amount REAL, detail TEXT, executed_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE tickets_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ticket_id INTEGER, customer_email TEXT, subject TEXT,
+            route TEXT, status TEXT, revisions INTEGER,
+            actions_executed INTEGER, escalation_reason TEXT,
+            logged_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
         """
     )
     cur.executemany("INSERT INTO customers VALUES (?,?,?,?,?)", CUSTOMERS)

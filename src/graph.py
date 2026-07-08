@@ -12,7 +12,7 @@ import config
 from src.agents import run_critic, run_router, run_specialist
 from src.console import checklist_line, detail, fail, ok, step, warn
 from src.state import TicketState
-from src.tools import ACTION_EXECUTORS
+from src.tools import ACTION_EXECUTORS, log_ticket_outcome
 
 
 # ------------------------------------------------------------------ nodes ---
@@ -122,8 +122,11 @@ def finalize_node(state: TicketState) -> dict:
         executed.append(result)
     step("ORCHESTRATOR", "Reply sent to customer:")
     detail("ORCHESTRATOR", state.get("draft_reply", ""), max_len=800)
-    return {"executed_actions": executed, "final_reply": state.get("draft_reply", ""),
-            "status": "resolved"}
+    update = {"executed_actions": executed, "final_reply": state.get("draft_reply", ""),
+              "status": "resolved"}
+    log_ticket_outcome({**state, **update})
+    step("ORCHESTRATOR", "Outcome recorded in tickets_log (audit trail)")
+    return update
 
 
 def escalate_node(state: TicketState) -> dict:
@@ -131,7 +134,11 @@ def escalate_node(state: TicketState) -> dict:
     fail(f"TICKET ESCALATED TO HUMAN QUEUE. Reason: {reason}")
     step("ORCHESTRATOR", "Case file (classification, evidence, drafts) attached "
                          "for the human agent.")
-    return {"status": "escalated", "executed_actions": state.get("executed_actions", [])}
+    update = {"status": "escalated",
+              "executed_actions": state.get("executed_actions", [])}
+    log_ticket_outcome({**state, **update})
+    step("ORCHESTRATOR", "Outcome recorded in tickets_log (audit trail)")
+    return update
 
 
 # ------------------------------------------------------------------ wiring --

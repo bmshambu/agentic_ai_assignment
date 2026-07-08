@@ -145,7 +145,7 @@
     <div class="card prop"><span class="icon">🙋</span><h3>Human-in-the-loop</h3>
       <p>Legal threats, low confidence, repeated rejections and denied approvals all escalate to a human queue with a full case file.</p></div>
     <div class="card prop"><span class="icon">📜</span><h3>Auditability</h3>
-      <p>Every tool call is recorded as evidence; every executed action writes an audit row to the database.</p></div>
+      <p>Every tool call is recorded as evidence. Two audit tables: <b>actions_log</b> (every executed side effect) and <b>tickets_log</b> (every ticket outcome — including escalations, which execute no action).</p></div>
   </div>
 
   <h2><span class="num">2.</span>Architecture</h2>
@@ -256,8 +256,9 @@
       after two failed revisions the ticket escalates.</p></div>
     <div class="card agent gate"><h3>🚦 Policy gate (graduated autonomy)</h3>
       <p>Deterministic code, not an LLM. It applies company policy to the proposed actions
-      and decides: auto-execute, ask a human supervisor, or deny. Every executed action is
-      written to an audit log.</p></div>
+      and decides: auto-execute, ask a human supervisor, or deny. Executed actions are
+      written to <b>actions_log</b>; every ticket's final outcome (resolved or escalated)
+      is written to <b>tickets_log</b>.</p></div>
   </div>
 
   <h2><span class="num">4.</span>The critic's checklist</h2>
@@ -331,6 +332,7 @@
 <span class="t-gate">[POLICY-GATE]</span> refund INR 2000 -> exceeds INR 500 limit: HUMAN APPROVAL REQUIRED
 <span class="t-human">[HUMAN]</span> >> Approve these action(s)? [y/n]: y
 <span class="t-act">[ACTIONS]</span> Refund of INR 2000 initiated for ORD-1003 (5-7 business days)
+<span class="t-orch">[ORCHESTRATOR]</span> Outcome recorded in tickets_log (audit trail)
 <span class="t-ok">[OK]</span> RESOLVED by BILLING specialist (1 action executed, 0 revisions)
 </pre>
   </div>
@@ -343,7 +345,7 @@
         <li><b>LangGraph</b> — state machine orchestrating the agents</li>
         <li><b>Azure OpenAI</b> — gpt-5.4 chat + embeddings deployments</li>
         <li><b>ChromaDB</b> — RAG store over 8 policy articles</li>
-        <li><b>SQLite</b> — mock CRM (customers, orders) + audit log</li>
+        <li><b>SQLite</b> — mock CRM + two audit logs (<i>actions_log</i> for executed side effects, <i>tickets_log</i> for every ticket outcome)</li>
         <li><b>Python 3.13</b> — one runnable <span class="cmd">main.py</span>, no web framework</li>
       </ul>
     </div>
