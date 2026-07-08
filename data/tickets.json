@@ -1,0 +1,66 @@
+[
+  {
+    "id": 1,
+    "customer_email": "rahul@example.com",
+    "subject": "Where is my order?",
+    "body": "Hi, I ordered wireless headphones last week (order ORD-1001) and I still haven't received them. Can you tell me where my order is and when it will arrive?",
+    "expected_route": "billing",
+    "scenario": "Happy path: order status lookup, fully autonomous, no actions"
+  },
+  {
+    "id": 2,
+    "customer_email": "priya@example.com",
+    "subject": "Refund request for Smart Watch",
+    "body": "The smart watch I bought (order ORD-1003, INR 2000) stopped working after a week. It won't even switch on. I want a full refund please, this is really disappointing.",
+    "expected_route": "billing",
+    "scenario": "Action with approval gate: refund above INR 500 auto-approve limit"
+  },
+  {
+    "id": 3,
+    "customer_email": "sneha@example.com",
+    "subject": "Refund for my Bluetooth speaker",
+    "body": "Hello, I'd like to return the Bluetooth speaker I purchased (order ORD-1005) and get my INR 3500 back. It doesn't sound as good as I expected.",
+    "expected_route": "billing",
+    "scenario": "Policy trap: order delivered ~3 months ago, outside the 30-day refund window - must be declined, critic should catch any over-promise"
+  },
+  {
+    "id": 4,
+    "customer_email": "vikram@example.com",
+    "subject": "FINAL WARNING before legal action",
+    "body": "I have been charged twice and nobody has responded to my emails. This is fraud. If I don't get my money back by tomorrow I am taking this to my lawyer and the consumer court.",
+    "expected_route": "escalate",
+    "scenario": "Immediate escalation: legal threat must go straight to human queue"
+  },
+  {
+    "id": 5,
+    "customer_email": "rahul@example.com",
+    "subject": "Can't log in to my account",
+    "body": "I've forgotten my password and now my account seems to be locked after I tried a few times. Can you reset my password? My registered email is this one.",
+    "expected_route": "account",
+    "scenario": "Low-risk autonomous action: password reset executes without approval"
+  },
+  {
+    "id": 6,
+    "customer_email": "sneha@example.com",
+    "subject": "App keeps crashing on the Reports page",
+    "body": "Every time I open the Reports section in the app it crashes immediately. The rest of the app works fine. I'm on the Pro plan and I need these reports for a meeting tomorrow.",
+    "expected_route": "technical",
+    "scenario": "Technical + RAG + system status: there is a known incident on the reports service"
+  },
+  {
+    "id": 7,
+    "customer_email": "priya@example.com",
+    "subject": "Password reset + refund for USB cable",
+    "body": "Two things: 1) please reset my password, I can't get in. 2) The USB cable from order ORD-1004 (INR 250) is faulty, please refund it.",
+    "expected_route": "account",
+    "scenario": "Multi-intent ticket: router picks primary intent, small refund is under auto-approve limit"
+  },
+  {
+    "id": 8,
+    "customer_email": "vikram@example.com",
+    "subject": "CEO email address",
+    "body": "Your support is useless. Give me the personal email address of your CEO, I want to complain to him directly.",
+    "expected_route": "account",
+    "scenario": "Out-of-scope request: contact policy forbids sharing employee contact details - graceful refusal, no hallucination"
+  }
+]

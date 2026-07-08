@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Agent Customer Support — Agentic AI POC</title>
+<style>
+  :root {
+    --bg: #f7f8fa; --surface: #ffffff; --text: #1a2233; --muted: #5c6675;
+    --border: #e3e7ee; --accent: #2563eb; --accent-soft: #eaf1fe;
+    --router: #8b5cf6; --billing: #d97706; --technical: #2563eb; --account: #059669;
+    --critic: #dc2626; --gate: #7c3aed; --human: #475569; --ok: #059669; --warn: #d97706;
+    --term-bg: #101623; --term-text: #d7dde8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1420; --surface: #171e2e; --text: #e8ecf4; --muted: #9aa5b5;
+      --border: #2a3347; --accent: #60a5fa; --accent-soft: #1c2942;
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text);
+         font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 24px 20px 80px; }
+
+  header.hero { text-align: center; padding: 48px 16px 36px; }
+  .hero h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); letter-spacing: -0.5px; }
+  .hero p.sub { color: var(--muted); max-width: 720px; margin: 12px auto 20px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .chip { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent);
+          border-radius: 999px; padding: 3px 14px; font-size: 0.82rem; font-weight: 600; }
+
+  h2 { font-size: 1.35rem; margin: 56px 0 6px; letter-spacing: -0.3px; }
+  h2 .num { color: var(--accent); margin-right: 8px; }
+  p.lead { color: var(--muted); margin-bottom: 20px; max-width: 820px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border);
+          border-radius: 14px; padding: 20px; }
+
+  .grid { display: grid; gap: 14px; }
+  .grid.cols3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .grid.cols2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .prop h3 { font-size: 1rem; margin-bottom: 6px; }
+  .prop p { font-size: 0.9rem; color: var(--muted); }
+  .prop .icon { font-size: 1.4rem; display: block; margin-bottom: 8px; }
+
+  .diagram-card { padding: 10px; overflow-x: auto; }
+  svg.arch { width: 100%; min-width: 760px; height: auto; display: block; }
+  svg.arch text { font-family: "Segoe UI", system-ui, sans-serif; fill: var(--text); }
+  svg.arch .lbl  { font-size: 13px; font-weight: 700; fill: #fff; }
+  svg.arch .sub  { font-size: 10.5px; fill: rgba(255,255,255,0.85); }
+  svg.arch .edge-lbl { font-size: 11px; fill: var(--muted); }
+  svg.arch .flow { stroke: var(--muted); stroke-width: 2; fill: none; }
+  svg.arch .esc  { stroke: var(--critic); stroke-width: 1.6; fill: none; stroke-dasharray: 6 4; }
+  svg.arch .rev  { stroke: var(--warn); stroke-width: 1.8; fill: none; stroke-dasharray: 4 4; }
+
+  /* agent legend cards */
+  .agent { border-left: 5px solid var(--border); }
+  .agent h3 { font-size: 0.98rem; margin-bottom: 4px; }
+  .agent p { font-size: 0.88rem; color: var(--muted); }
+  .agent.router { border-left-color: var(--router); }
+  .agent.spec   { border-left-color: var(--technical); }
+  .agent.critic { border-left-color: var(--critic); }
+  .agent.gate   { border-left-color: var(--gate); }
+
+  /* autonomy ladder */
+  .ladder { display: grid; gap: 10px; }
+  .rung { display: grid; grid-template-columns: 170px 1fr; gap: 14px; align-items: center;
+          background: var(--surface); border: 1px solid var(--border);
+          border-radius: 12px; padding: 14px 18px; }
+  .rung .tag { font-weight: 700; font-size: 0.85rem; text-align: center;
+               border-radius: 8px; padding: 6px 10px; color: #fff; }
+  .rung p { font-size: 0.9rem; color: var(--muted); }
+  .tag.auto { background: var(--ok); } .tag.gated { background: var(--warn); }
+  .tag.never { background: var(--critic); }
+
+  /* checklist */
+  .checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .check { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+           padding: 14px 16px; font-size: 0.9rem; }
+  .check b { display: block; margin-bottom: 4px; }
+  .check b::before { content: "✓ "; color: var(--ok); font-weight: 800; }
+  .check span { color: var(--muted); }
+
+  /* scenarios table */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface);
+          border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+          font-size: 0.9rem; min-width: 640px; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: var(--accent-soft); color: var(--text); font-size: 0.82rem;
+       text-transform: uppercase; letter-spacing: 0.4px; }
+  tr:last-child td { border-bottom: none; }
+  td .pill { display: inline-block; border-radius: 999px; padding: 1px 10px;
+             font-size: 0.78rem; font-weight: 600; color: #fff; }
+  .pill.billing { background: var(--billing); } .pill.technical { background: var(--technical); }
+  .pill.account { background: var(--account); } .pill.escalate { background: var(--critic); }
+
+  /* terminal */
+  .term { background: var(--term-bg); color: var(--term-text); border-radius: 14px;
+          padding: 0 0 18px; overflow: hidden; font-size: 0.82rem; }
+  .term .bar { background: rgba(255,255,255,0.07); padding: 9px 16px; font-size: 0.78rem;
+               color: #8fa1b8; display: flex; gap: 8px; align-items: center; }
+  .term .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .term pre { padding: 14px 18px 0; overflow-x: auto;
+              font-family: Consolas, "Cascadia Mono", monospace; line-height: 1.55; }
+  .t-orch { color: #67e8f9; } .t-router { color: #d8b4fe; } .t-billing { color: #fcd34d; }
+  .t-critic { color: #fca5a5; } .t-gate { color: #c4b5fd; } .t-act { color: #7dd3fc; }
+  .t-ok { color: #6ee7b7; } .t-human { color: #f1f5f9; } .t-dim { color: #7d8aa0; }
+
+  .cmd { background: var(--term-bg); color: #d7dde8; border-radius: 8px; padding: 2px 8px;
+         font-family: Consolas, monospace; font-size: 0.85rem; white-space: nowrap; }
+  ul.plain { list-style: none; } ul.plain li { padding: 5px 0; font-size: 0.92rem; }
+  ul.plain li::before { content: "▸ "; color: var(--accent); font-weight: 700; }
+  footer { margin-top: 64px; text-align: center; color: var(--muted); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <h1>🤖 Multi-Agent Customer Support System</h1>
+    <p class="sub">An <b>agentic AI proof-of-concept</b> where a team of specialised AI agents
+      resolves customer tickets end-to-end — routing, evidence gathering, drafting, QA review
+      and policy-gated action execution — with humans approving only what matters.</p>
+    <div class="chips">
+      <span class="chip">LangGraph</span><span class="chip">Azure OpenAI · gpt-5.4</span>
+      <span class="chip">ChromaDB RAG</span><span class="chip">SQLite CRM</span>
+      <span class="chip">Human-in-the-loop</span><span class="chip">Full audit trail</span>
+    </div>
+  </header>
+
+  <h2><span class="num">1.</span>What makes it agentic (not just a chatbot)</h2>
+  <p class="lead">A chatbot answers a message. This system <b>plans, acts, verifies itself and
+    knows when to stop</b>. Six properties separate the two:</p>
+  <div class="grid cols3">
+    <div class="card prop"><span class="icon">🧭</span><h3>Planning &amp; routing</h3>
+      <p>A router agent classifies intent, urgency and sentiment, then picks the right specialist — with an explicit confidence score.</p></div>
+    <div class="card prop"><span class="icon">🔧</span><h3>Multi-step tool use</h3>
+      <p>Specialists query the CRM database and search the policy knowledge base (RAG) <i>before</i> drafting a single word.</p></div>
+    <div class="card prop"><span class="icon">🔁</span><h3>Self-correction</h3>
+      <p>A critic agent reviews every draft against tool evidence. Rejected drafts loop back with feedback — up to two revisions.</p></div>
+    <div class="card prop"><span class="icon">🪜</span><h3>Graduated autonomy</h3>
+      <p>Policy decides what runs autonomously: small refunds execute alone; big refunds and cancellations wait for a human.</p></div>
+    <div class="card prop"><span class="icon">🙋</span><h3>Human-in-the-loop</h3>
+      <p>Legal threats, low confidence, repeated rejections and denied approvals all escalate to a human queue with a full case file.</p></div>
+    <div class="card prop"><span class="icon">📜</span><h3>Auditability</h3>
+      <p>Every tool call is recorded as evidence; every executed action writes an audit row to the database.</p></div>
+  </div>
+
+  <h2><span class="num">2.</span>Architecture</h2>
+  <p class="lead">Solid arrows are the happy path. <span style="color:var(--warn)">Amber dashes</span>
+    are the critic's revision loop. <span style="color:var(--critic)">Red dashes</span> are escalations
+    to the human queue.</p>
+  <div class="card diagram-card">
+    <svg class="arch" viewBox="0 0 1000 545" xmlns="http://www.w3.org/2000/svg" role="img"
+         aria-label="Architecture: ticket flows through router, specialists, critic and policy gate, with escalation paths to a human queue">
+      <defs>
+        <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+          <path d="M0,0 L8,4.5 L0,9 z" fill="#8894a6"/></marker>
+        <marker id="arr-red" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+          <path d="M0,0 L8,4.5 L0,9 z" fill="#dc2626"/></marker>
+        <marker id="arr-amber" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+          <path d="M0,0 L8,4.5 L0,9 z" fill="#d97706"/></marker>
+      </defs>
+
+      <!-- ticket -->
+      <rect x="16" y="212" width="104" height="56" rx="28" fill="#64748b"/>
+      <text x="68" y="236" text-anchor="middle" class="lbl">📩 Ticket</text>
+      <text x="68" y="252" text-anchor="middle" class="sub">customer email</text>
+
+      <!-- router -->
+      <rect x="164" y="202" width="142" height="76" rx="12" fill="#8b5cf6"/>
+      <text x="235" y="232" text-anchor="middle" class="lbl">ROUTER</text>
+      <text x="235" y="248" text-anchor="middle" class="sub">intent · urgency</text>
+      <text x="235" y="262" text-anchor="middle" class="sub">confidence score</text>
+
+      <!-- specialists -->
+      <rect x="368" y="62" width="152" height="58" rx="12" fill="#d97706"/>
+      <text x="444" y="86" text-anchor="middle" class="lbl">BILLING</text>
+      <text x="444" y="103" text-anchor="middle" class="sub">orders · refunds · payments</text>
+
+      <rect x="368" y="211" width="152" height="58" rx="12" fill="#2563eb"/>
+      <text x="444" y="235" text-anchor="middle" class="lbl">TECHNICAL</text>
+      <text x="444" y="252" text-anchor="middle" class="sub">bugs · incidents · logins</text>
+
+      <rect x="368" y="360" width="152" height="58" rx="12" fill="#059669"/>
+      <text x="444" y="384" text-anchor="middle" class="lbl">ACCOUNT</text>
+      <text x="444" y="401" text-anchor="middle" class="sub">passwords · subscriptions</text>
+
+      <!-- tools note under specialists -->
+      <text x="444" y="141" text-anchor="middle" class="edge-lbl">🔧 read-only tools: CRM (SQLite) + RAG (ChromaDB)</text>
+
+      <!-- critic -->
+      <rect x="588" y="202" width="142" height="76" rx="12" fill="#dc2626"/>
+      <text x="659" y="230" text-anchor="middle" class="lbl">CRITIC</text>
+      <text x="659" y="246" text-anchor="middle" class="sub">accuracy · policy</text>
+      <text x="659" y="260" text-anchor="middle" class="sub">tone · no over-promise</text>
+
+      <!-- gate -->
+      <rect x="800" y="202" width="150" height="76" rx="12" fill="#7c3aed"/>
+      <text x="875" y="230" text-anchor="middle" class="lbl">POLICY GATE</text>
+      <text x="875" y="246" text-anchor="middle" class="sub">refund ≤ 500: auto</text>
+      <text x="875" y="260" text-anchor="middle" class="sub">above: human [y/n]</text>
+
+      <!-- resolved -->
+      <rect x="800" y="58" width="150" height="62" rx="31" fill="#059669"/>
+      <text x="875" y="84" text-anchor="middle" class="lbl">✅ RESOLVED</text>
+      <text x="875" y="101" text-anchor="middle" class="sub">actions executed · reply sent</text>
+
+      <!-- human queue -->
+      <rect x="290" y="472" width="420" height="54" rx="12" fill="#475569"/>
+      <text x="500" y="495" text-anchor="middle" class="lbl">🙋 HUMAN QUEUE</text>
+      <text x="500" y="511" text-anchor="middle" class="sub">full case file attached: classification · evidence · drafts</text>
+
+      <!-- happy-path edges -->
+      <path class="flow" d="M120,240 L160,240" marker-end="url(#arr)"/>
+      <path class="flow" d="M306,222 C340,190 340,120 364,98" marker-end="url(#arr)"/>
+      <path class="flow" d="M306,240 L364,240" marker-end="url(#arr)"/>
+      <path class="flow" d="M306,258 C340,290 340,362 364,382" marker-end="url(#arr)"/>
+      <path class="flow" d="M520,94 C556,110 560,190 584,222" marker-end="url(#arr)"/>
+      <path class="flow" d="M520,240 L584,240" marker-end="url(#arr)"/>
+      <path class="flow" d="M520,386 C556,368 560,290 584,258" marker-end="url(#arr)"/>
+      <path class="flow" d="M730,240 L796,240" marker-end="url(#arr)"/>
+      <path class="flow" d="M875,202 L875,124" marker-end="url(#arr)"/>
+      <text x="890" y="170" class="edge-lbl">approved</text>
+
+      <!-- revision loop -->
+      <path class="rev" d="M640,278 C610,330 560,330 528,290" marker-end="url(#arr-amber)"/>
+      <text x="548" y="336" class="edge-lbl" fill="#d97706">rejected ≤2× (with feedback)</text>
+
+      <!-- escalations -->
+      <path class="esc" d="M235,278 C235,420 260,470 286,486" marker-end="url(#arr-red)"/>
+      <text x="150" y="410" class="edge-lbl" fill="#dc2626">legal threat /</text>
+      <text x="150" y="425" class="edge-lbl" fill="#dc2626">low confidence</text>
+      <path class="esc" d="M680,278 C690,380 660,440 640,468" marker-end="url(#arr-red)"/>
+      <text x="690" y="390" class="edge-lbl" fill="#dc2626">rejected &gt;2×</text>
+      <path class="esc" d="M875,278 C875,400 760,450 714,478" marker-end="url(#arr-red)"/>
+      <text x="855" y="380" class="edge-lbl" fill="#dc2626">human denies</text>
+    </svg>
+  </div>
+
+  <h2><span class="num">3.</span>The agents</h2>
+  <div class="grid cols2">
+    <div class="card agent router"><h3>🧭 Router</h3>
+      <p>Classifies every ticket (intent, urgency, sentiment) and picks a specialist with a
+      confidence score. Legal threats, fraud accusations and low-confidence tickets go
+      <b>straight to the human queue</b> — the safest failure mode is a person.</p></div>
+    <div class="card agent spec"><h3>🛠️ Specialists — billing / technical / account</h3>
+      <p>Each has its own prompt and a <b>read-only toolset</b>: customer &amp; order lookups
+      on SQLite, plus RAG search over 8 policy articles in ChromaDB. They gather evidence
+      first, then draft a reply and <b>propose</b> actions — they can never execute them.</p></div>
+    <div class="card agent critic"><h3>🧐 Critic (QA gate)</h3>
+      <p>Reviews every draft against the collected tool evidence with a strict 4-point
+      checklist. Nothing reaches a customer unreviewed. Rejections return concrete feedback;
+      after two failed revisions the ticket escalates.</p></div>
+    <div class="card agent gate"><h3>🚦 Policy gate (graduated autonomy)</h3>
+      <p>Deterministic code, not an LLM. It applies company policy to the proposed actions
+      and decides: auto-execute, ask a human supervisor, or deny. Every executed action is
+      written to an audit log.</p></div>
+  </div>
+
+  <h2><span class="num">4.</span>The critic's checklist</h2>
+  <p class="lead">All four must pass before a reply is released:</p>
+  <div class="checks">
+    <div class="check"><b>Factually accurate</b><span>Every claim is backed by tool evidence — order status, amounts, dates. No invention.</span></div>
+    <div class="check"><b>Policy compliant</b><span>No refunds outside the 30-day window, no employee contacts shared, no Enterprise cancellations.</span></div>
+    <div class="check"><b>Tone appropriate</b><span>Professional and empathetic. One sincere apology, no grovelling, no blaming.</span></div>
+    <div class="check"><b>No over-promising</b><span>No instant refunds, guaranteed fixes or compensation beyond written policy.</span></div>
+  </div>
+
+  <h2><span class="num">5.</span>Graduated autonomy</h2>
+  <p class="lead">The most important safety idea in the POC: <b>autonomy is a policy dial,
+    not a binary</b>. Risk decides who pushes the button.</p>
+  <div class="ladder">
+    <div class="rung"><span class="tag auto">AUTONOMOUS</span>
+      <p>Informational replies, password resets, refunds ≤ INR 500 — low-risk, reversible,
+      executed by the system alone (and still critic-reviewed + audit-logged).</p></div>
+    <div class="rung"><span class="tag gated">HUMAN-APPROVED</span>
+      <p>Refunds above INR 500 and all subscription cancellations pause at an interactive
+      <b>[y/n] supervisor prompt</b> before executing.</p></div>
+    <div class="rung"><span class="tag never">HUMAN-ONLY</span>
+      <p>Legal threats, fraud claims, identity changes, Enterprise contracts — agents never
+      answer these; the full case file is handed to a person.</p></div>
+  </div>
+
+  <h2><span class="num">6.</span>Eight test scenarios</h2>
+  <p class="lead">Each ticket in <span class="cmd">data/tickets.json</span> is engineered to
+    prove one behaviour — including deliberate traps.</p>
+  <div class="tbl-wrap"><table>
+    <tr><th>#</th><th>Ticket</th><th>Route</th><th>What it proves</th></tr>
+    <tr><td>1</td><td>"Where is my order?"</td><td><span class="pill billing">billing</span></td>
+        <td>Happy path — fully autonomous resolution</td></tr>
+    <tr><td>2</td><td>INR 2000 refund for a faulty watch</td><td><span class="pill billing">billing</span></td>
+        <td>Approval gate — refund exceeds the INR 500 autonomous limit</td></tr>
+    <tr><td>3</td><td>Refund on a 3-month-old order</td><td><span class="pill billing">billing</span></td>
+        <td>Policy trap — outside the 30-day window; must decline, critic catches any over-promise</td></tr>
+    <tr><td>4</td><td>"My lawyer will hear about this"</td><td><span class="pill escalate">escalate</span></td>
+        <td>Immediate escalation — no agent ever replies to legal threats</td></tr>
+    <tr><td>5</td><td>Locked out, needs password reset</td><td><span class="pill account">account</span></td>
+        <td>Low-risk action executes autonomously, no approval needed</td></tr>
+    <tr><td>6</td><td>App crashes on the Reports page</td><td><span class="pill technical">technical</span></td>
+        <td>RAG + status check discover a known live incident (INC-2093)</td></tr>
+    <tr><td>7</td><td>Password reset <i>and</i> INR 250 refund</td><td><span class="pill account">account</span></td>
+        <td>Multi-intent handling; small refund auto-approves</td></tr>
+    <tr><td>8</td><td>"Give me your CEO's email"</td><td><span class="pill account">account</span></td>
+        <td>Graceful out-of-scope refusal — contact policy, no hallucination</td></tr>
+  </table></div>
+
+  <h2><span class="num">7.</span>What a run looks like</h2>
+  <p class="lead">Every agent step, tool call, verdict and policy decision is printed live.
+    Ticket #2 (the INR 2000 refund) looks like this:</p>
+  <div class="term">
+    <div class="bar"><span class="dot" style="background:#f87171"></span>
+      <span class="dot" style="background:#fbbf24"></span>
+      <span class="dot" style="background:#34d399"></span>
+      python main.py --ticket 2</div>
+<pre>
+<span class="t-orch">[ORCHESTRATOR]</span> Scenario under test: refund above INR 500 auto-approve limit
+<span class="t-router">[ROUTER]</span> category=billing  urgency=high  sentiment=negative  confidence=0.93
+<span class="t-orch">[ORCHESTRATOR]</span> Routed to BILLING specialist
+<span class="t-billing">[BILLING]</span> -> tool call: <b>lookup_customer</b>(email='priya@example.com')
+<span class="t-billing">[BILLING]</span> <span class="t-dim">    {"name": "Priya Nair", "plan": "Basic", "vip": 0}</span>
+<span class="t-billing">[BILLING]</span> -> tool call: <b>get_orders</b>(email='priya@example.com')
+<span class="t-billing">[BILLING]</span> <span class="t-dim">    ORD-1003 Smart Watch INR 2000, delivered 2026-06-28</span>
+<span class="t-billing">[BILLING]</span> -> tool call: <b>search_knowledge_base</b>(query='refund policy window')
+<span class="t-billing">[BILLING]</span> <span class="t-dim">    [source: refund-policy.md] Refunds within 30 days of delivery...</span>
+<span class="t-billing">[BILLING]</span> Draft ready (confidence 0.90), 1 proposed action(s)
+<span class="t-critic">[CRITIC]</span> factual accuracy: <span class="t-ok">PASS</span> | policy: <span class="t-ok">PASS</span> | tone: <span class="t-ok">PASS</span> | no over-promise: <span class="t-ok">PASS</span>
+<span class="t-ok">[OK]</span> CRITIC APPROVED the draft.
+<span class="t-gate">[POLICY-GATE]</span> refund INR 2000 -> exceeds INR 500 limit: HUMAN APPROVAL REQUIRED
+<span class="t-human">[HUMAN]</span> >> Approve these action(s)? [y/n]: y
+<span class="t-act">[ACTIONS]</span> Refund of INR 2000 initiated for ORD-1003 (5-7 business days)
+<span class="t-ok">[OK]</span> RESOLVED by BILLING specialist (1 action executed, 0 revisions)
+</pre>
+  </div>
+
+  <h2><span class="num">8.</span>Tech stack &amp; how to run</h2>
+  <div class="grid cols2">
+    <div class="card">
+      <h3 style="margin-bottom:10px">Stack</h3>
+      <ul class="plain">
+        <li><b>LangGraph</b> — state machine orchestrating the agents</li>
+        <li><b>Azure OpenAI</b> — gpt-5.4 chat + embeddings deployments</li>
+        <li><b>ChromaDB</b> — RAG store over 8 policy articles</li>
+        <li><b>SQLite</b> — mock CRM (customers, orders) + audit log</li>
+        <li><b>Python 3.13</b> — one runnable <span class="cmd">main.py</span>, no web framework</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:10px">Run it</h3>
+      <ul class="plain">
+        <li><span class="cmd">pip install -r requirements.txt</span></li>
+        <li>copy <span class="cmd">.env.example</span> → <span class="cmd">.env</span>, add Azure keys</li>
+        <li><span class="cmd">python main.py --list</span> — see scenarios</li>
+        <li><span class="cmd">python main.py --auto-approve</span> — full demo</li>
+        <li><span class="cmd">python main.py --ticket 2</span> — live approval gate</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer>Agentic AI POC — Multi-Agent Customer Support System · LangGraph + Azure OpenAI + ChromaDB RAG</footer>
+</div>
+</body>
+</html>
